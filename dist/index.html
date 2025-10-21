@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DWV – Auto DICOM Viewer</title>
+  <script src="dwv.min.js"></script>
+  <link rel="stylesheet" href="dwv.min.css">
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      background-color: black;
+      color: white;
+      font-family: sans-serif;
+      overflow: hidden;
+    }
+    #dwv {
+      width: 100%;
+      height: 100%;
+      background-color: black;
+    }
+    #dropZone {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      border: 2px dashed rgba(255,255,255,0.3);
+      color: rgba(255,255,255,0.6);
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div id="dwv"></div>
+  <div id="dropZone">Drop DICOM or ZIP files here<br><small>(or use URL parameters ?links=... or ?zip=...)</small></div>
+
+  <script>
+    // --- Initialize DWV app ---
+    const app = new dwv.App();
+    app.init({
+      containerDivId: "dwv",
+      tools: { Scroll: {}, ZoomAndPan: {}, WindowLevel: {}, Draw: { options: ["Ruler"] } },
+      gui: ["tool", "layer", "version"]
+    });
+
+    // --- Helper: Convert Google Drive links to direct download ---
+    function toDirectLink(url) {
+      const match = url.match(/\/d\/(.*?)\//);
+      const id = match ? match[1] : null;
+      const direct = id ? `https://drive.google.com/uc?export=download&id=${id}` : url;
+      return `https://corsproxy.io/?${direct}`;
+    }
+
+    // --- Get query params ---
+    const urlParams = new URLSearchParams(window.location.search);
+    const linksParam = urlParams.get("links");
+    const zipParam = urlParams.get("zip");
+
+    // --- Auto load from parameters ---
+    if (linksParam) {
+      const urls = linksParam.split(",").map(toDirectLink);
+      app.loadURLs(urls);
+      document.getElementById("dropZone").style.display = "none";
+    } else if (zipParam) {
+      app.loadURLs([toDirectLink(zipParam)]);
+      document.getElementById("dropZone").style.display = "none";
+    }
+
+    // --- Drag & drop support ---
+    const dropZone = document.getElementById("dropZone");
+    dropZone.addEventListener("dragover", e => {
+      e.preventDefault();
+      dropZone.style.borderColor = "white";
+    });
+    dropZone.addEventListener("dragleave", () => {
+      dropZone.style.borderColor = "rgba(255,255,255,0.3)";
+    });
+    dropZone.addEventListener("drop", e => {
+      e.preventDefault();
+      dropZone.style.display = "none";
+      app.loadFiles(e.dataTransfer.files);
+    });
+  </script>
+</body>
+</html>
